@@ -5,99 +5,96 @@ import sys
 gc.disable()
 
 
-def solve(data):
-    head = data.split(None, 2)
-    if len(head) < 2:
+def mst_weight(raw):
+    fields = raw.split(None, 2)
+    if len(fields) < 2:
         return 0
-    n = int(head[0])
-    m = int(head[1])
-    if n == 1:
+    vertices = int(fields[0])
+    edges = int(fields[1])
+    if vertices == 1:
         return 0
-    if m < n - 1:
+    if edges < vertices - 1:
         return -1
-    nums = list(map(int, data.split()))
-    wi = nums[4::3]
-    us = nums[2::3]
-    vs = nums[3::3]
-    need = n - 1
-    idx = range(m) if m == need else sorted(range(m), key=wi.__getitem__)
+    flat = list(map(int, raw.split()))
+    weight = flat[4::3]
+    tail = flat[2::3]
+    head = flat[3::3]
+    target = vertices - 1
+    order = range(edges) if edges == target else sorted(range(edges), key=weight.__getitem__)
     total = 0
-    taken = 0
-    if m > 8 * n:
-        # Dense: component labels; scanning an edge is two lookups, and
-        # relabelling costs O(n log n) total, tiny next to m scans.
-        comp = list(range(n))
-        members = [[i] for i in range(n)]
-        for i in idx:
-            cu = comp[us[i]]
-            cv = comp[vs[i]]
-            if cu != cv:
-                if len(members[cu]) < len(members[cv]):
-                    cu, cv = cv, cu
-                for x in members[cv]:
-                    comp[x] = cu
-                members[cu] += members[cv]
-                members[cv] = []
-                total += wi[i]
-                taken += 1
-                if taken == need:
+    picked = 0
+    if edges > 8 * vertices:
+        label = list(range(vertices))
+        roster = [[v] for v in range(vertices)]
+        for e in order:
+            a = label[tail[e]]
+            b = label[head[e]]
+            if a != b:
+                if len(roster[a]) < len(roster[b]):
+                    a, b = b, a
+                for v in roster[b]:
+                    label[v] = a
+                roster[a] += roster[b]
+                roster[b] = []
+                total += weight[e]
+                picked += 1
+                if picked == target:
                     break
     else:
-        # Union-find; parent[root] is the negated component size.
-        parent = [-1] * n
-        for i in idx:
-            ru = us[i]
-            while parent[ru] >= 0:
-                p = parent[ru]
-                if parent[p] >= 0:
-                    parent[ru] = parent[p]
-                ru = p
-            rv = vs[i]
-            while parent[rv] >= 0:
-                p = parent[rv]
-                if parent[p] >= 0:
-                    parent[rv] = parent[p]
-                rv = p
-            if ru != rv:
-                if parent[ru] > parent[rv]:
-                    ru, rv = rv, ru
-                parent[ru] += parent[rv]
-                parent[rv] = ru
-                total += wi[i]
-                taken += 1
-                if taken == need:
+        link = [-1] * vertices
+        for e in order:
+            ra = tail[e]
+            while link[ra] >= 0:
+                nxt = link[ra]
+                if link[nxt] >= 0:
+                    link[ra] = link[nxt]
+                ra = nxt
+            rb = head[e]
+            while link[rb] >= 0:
+                nxt = link[rb]
+                if link[nxt] >= 0:
+                    link[rb] = link[nxt]
+                rb = nxt
+            if ra != rb:
+                if link[ra] > link[rb]:
+                    ra, rb = rb, ra
+                link[ra] += link[rb]
+                link[rb] = ra
+                total += weight[e]
+                picked += 1
+                if picked == target:
                     break
-    return total if taken == need else -1
+    return total if picked == target else -1
 
 
-def main():
-    idir = os.environ.get('MAKEFUN_INPUT_DIR', '/input')
-    odir = os.environ.get('MAKEFUN_OUTPUT_DIR', '/output')
-    name = None
+def run():
+    in_dir = os.environ.get('MAKEFUN_INPUT_DIR', '/input')
+    out_dir = os.environ.get('MAKEFUN_OUTPUT_DIR', '/output')
+    case = None
     try:
-        for f in os.listdir(idir):
-            if f.endswith('.in'):
-                name = f
+        for fname in os.listdir(in_dir):
+            if fname.endswith('.in'):
+                case = fname
                 break
     except OSError:
         pass
-    if name is not None:
-        with open(os.path.join(idir, name), 'rb') as fh:
-            data = fh.read()
-        out = (str(solve(data)) + '\n').encode()
-        path = os.path.join(odir, name[:-3] + '.out')
-        try:
-            with open(path, 'wb') as fh:
-                fh.write(out)
-        except FileNotFoundError:
-            os.makedirs(odir, exist_ok=True)
-            with open(path, 'wb') as fh:
-                fh.write(out)
-    else:
-        data = sys.stdin.buffer.read()
-        if data.split():
-            sys.stdout.write(str(solve(data)) + '\n')
+    if case is None:
+        payload = sys.stdin.buffer.read()
+        if payload.split():
+            sys.stdout.write(str(mst_weight(payload)) + '\n')
+        return
+    with open(os.path.join(in_dir, case), 'rb') as fh:
+        payload = fh.read()
+    answer = (str(mst_weight(payload)) + '\n').encode()
+    dest = os.path.join(out_dir, case[:-3] + '.out')
+    try:
+        with open(dest, 'wb') as fh:
+            fh.write(answer)
+    except FileNotFoundError:
+        os.makedirs(out_dir, exist_ok=True)
+        with open(dest, 'wb') as fh:
+            fh.write(answer)
 
 
 if __name__ == '__main__':
-    main()
+    run()
